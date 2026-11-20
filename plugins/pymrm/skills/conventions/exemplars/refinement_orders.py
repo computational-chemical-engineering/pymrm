@@ -83,7 +83,7 @@ def build(n, nu=2, nu_div=None, weights="volume"):
     bc = ({"a": 1.0, "b": 0.0, "d": 0.0}, {"a": 0.0, "b": 1.0, "d": 1.0})
     grad, grad_bc = construct_grad((n, 1), r_f, r_c, bc)
     div = construct_div((n, 1), r_f, nu=nu if nu_div is None else nu_div)
-    jac = (-(div @ grad)).tocsc()
+    jac = -(div @ grad)
     g = (div @ grad_bc).toarray().ravel()
     w = np.diff(r_f**(nu + 1)) if weights == "volume" else (nu + 1) * r_c**nu * np.diff(r_f)
     return jac, g, w
@@ -102,7 +102,7 @@ def exact_in_time(jac, g, w, taus):
 def backward_euler(jac, g, w, taus, steps_per_unit):
     """Means at taus from backward Euler with step 0.01/steps_per_unit (taus are whole steps)."""
     dt = 0.01 / steps_per_unit
-    lu = splu((eye_array(len(g), format="csc") / dt + jac).tocsc())
+    lu = splu(eye_array(len(g), format="csc") / dt + jac)
     c, means, k = np.zeros(len(g)), [], 0
     for target in np.rint(taus / dt).astype(int):
         while k < target:

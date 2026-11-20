@@ -108,7 +108,7 @@ class MembraneReactor:
         self.jac = (place(t_ret + local_ret, "retentate", "retentate")
                     + place(t_perm + local_perm, "permeate", "permeate")
                     + place(ret_perm, "retentate", "permeate")
-                    + place(perm_ret, "permeate", "retentate")).tocsc()
+                    + place(perm_ret, "permeate", "retentate"))
         self.g_const = np.zeros(self.shape)
         self.layout.put(self.g_const, "retentate", g_ret)
         self.layout.put(self.g_const, "permeate", g_perm)

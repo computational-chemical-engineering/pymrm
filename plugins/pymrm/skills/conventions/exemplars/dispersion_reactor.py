@@ -63,10 +63,10 @@ class DispersionReactor:
         self.flux_mat = conv_mat - grad_mat / self.peclet
         self.flux_bc = (conv_bc - grad_bc / self.peclet).toarray().reshape((-1, 1))
         # steady residual: div(flux) + Da c = 0
-        self.jac_steady = (div_mat @ self.flux_mat + self.damkohler * eye_array(self.n_z)).tocsc()
+        self.jac_steady = div_mat @ self.flux_mat + self.damkohler * eye_array(self.n_z)
         self.g_const = div_mat @ self.flux_bc
         self.lu_steady = splu(self.jac_steady)
-        self.lu_step = splu((self.jac_steady + eye_array(self.n_z) / self.dt).tocsc())
+        self.lu_step = splu(self.jac_steady + eye_array(self.n_z) / self.dt)
 
     def step(self):
         # backward Euler: (c - c_old)/dt + jac_steady c + g_const = 0

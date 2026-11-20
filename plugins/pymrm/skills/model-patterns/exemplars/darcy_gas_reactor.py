@@ -59,14 +59,14 @@ class DarcyGasReactor:
         # pressure: fixed at both ends (a = 0, b = 1)
         bc_p = ({"a": 0.0, "b": 1.0, "d": P_IN}, {"a": 0.0, "b": 1.0, "d": P_OUT})
         grad, grad_bc = construct_grad(field, self.z_f, self.z_c, bc_p)
-        self.grad, self.grad_bc = grad.tocsr(), grad_bc.toarray().ravel()
+        self.grad, self.grad_bc = grad, grad_bc.toarray().ravel()
         self.div = construct_div(field, self.z_f, nu=0)
         # face interpolation (upwind for u > 0) of p and of c_A, each with its inlet value
         conv_p, conv_p_bc = construct_convflux_upwind(field, self.z_f, self.z_c, bc_p, v=1.0)
         bc_c = ({"a": 0.0, "b": 1.0, "d": Y_IN * P_IN}, {"a": 1.0, "b": 0.0, "d": 0.0})
         conv_c, conv_c_bc = construct_convflux_upwind(field, self.z_f, self.z_c, bc_c, v=1.0)
-        self.interp = [(conv_p.tocsr(), conv_p_bc.toarray().ravel()),
-                       (conv_c.tocsr(), conv_c_bc.toarray().ravel())]
+        self.interp = [(conv_p, conv_p_bc.toarray().ravel()),
+                       (conv_c, conv_c_bc.toarray().ravel())]
         self.reaction = K_RXN * diags_array(np.ones(n_z))
         # the (n, 2) state interleaves the fields p and c_A: fields as domains
         self.layout = BlockLayout.from_fields(["p", "c_A"], (n_z,))
@@ -96,7 +96,7 @@ class DarcyGasReactor:
             if i == 0 or not self.frozen:
                 jac = jac + place(self.div @ diags_array(face) @ (-self.grad), names[i], "p")
         g[:, 1] += K_RXN * state[:, 1]
-        return g.reshape(-1, 1), jac.tocsc()
+        return g.reshape(-1, 1), jac
 
     def solve(self):
         guess = np.empty(self.shape)

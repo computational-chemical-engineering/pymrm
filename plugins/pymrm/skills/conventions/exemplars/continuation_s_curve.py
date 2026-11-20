@@ -62,7 +62,7 @@ bc = ({"a": 1.0, "b": 0.0, "d": 0.0},               # u = 0 (outward normal -u):
       {"a": 0.0, "b": 1.0, "d": 1.0})               # u = 1: y = 1, surface value
 grad_mat, grad_bc = construct_grad(shape, r_f, r_c, bc)
 div_mat = construct_div(shape, r_f, nu=2)           # nu = 2: sphere
-jac_diff = (div_mat @ (-grad_mat)).tocsc()          # div(-grad) y, flux J = -dy/du
+jac_diff = div_mat @ (-grad_mat)                   # div(-grad) y, flux J = -dy/du
 g_diff = (div_mat @ (-grad_bc)).toarray()           # constant boundary part, shape (n, 1)
 weights = r_f[1:]**3 - r_f[:-1]**3                  # sphere cell volumes, sum = 1
 numjac = NumJac(shape)                              # the rate is local: diagonal Jacobian only
@@ -83,7 +83,7 @@ def make_residual(beta):
         """g = -(laplacian y) + phi^2 R(y) (flux J = -dy/du), with its Jacobian."""
         g_r, jac_r = numjac(rate, y.reshape(shape))
         g = jac_diff @ y.reshape(shape) + g_diff + phi**2 * g_r   # -(lap y) + phi^2 R
-        return g.ravel(), (jac_diff + phi**2 * jac_r).tocsc()
+        return g.ravel(), jac_diff + phi**2 * jac_r
     return residual
 
 

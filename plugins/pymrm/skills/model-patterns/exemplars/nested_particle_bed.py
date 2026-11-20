@@ -52,7 +52,7 @@ class ParticleBed:
         self.z_f, self.bc_b = z_f, bc_b
         conv, conv_bc = construct_convflux_upwind(self.shape_b, z_f, bc=bc_b, v=1.0)
         div_z = construct_div(self.shape_b, z_f, nu=0)
-        self.jac_bb_transport = (div_z @ conv).tocsc()
+        self.jac_bb_transport = div_z @ conv
         self.g_b_const = (div_z @ conv_bc).toarray().ravel()
 
         # particle: symmetry at r = 0; film at r = 1: dc/dr + Bi c = Bi c_b
@@ -63,16 +63,16 @@ class ParticleBed:
                                                 shapes_d=(None, (n_z, 1, 1)))
         div_r = construct_div(self.shape_p, r_f, nu=nu, axis=1)   # nu=2: sphere, 1: cylinder
         surface = nu + 1.0   # particle surface over volume, times the radius (3 for a sphere)
-        self.jac_pp_transport = (div_r @ -grad).tocsc()
-        self.jac_pb = (div_r @ -grad_bc_right).tocsc()          # particle rows, bulk columns
+        self.jac_pp_transport = div_r @ -grad
+        self.jac_pb = div_r @ -grad_bc_right                   # particle rows, bulk columns
         # bulk: surface * alpha * dc/dr at r = 1. The radial faces (n_z, n_r + 1, 1) are the
         # inner faces followed by the outer face along axis 1; pick selects the outer face of
         # every particle, so no face index is computed by hand. The gradient rows stay exact
         # for a large Bi; going through the surface value Bi (c_b - c_s) cancels there.
         faces = BlockLayout({"inner": (n_z, n_r, 1), "outer": (n_z, 1, 1)}, axis=1)
         outer = faces.pick("outer")
-        self.jac_bp = (surface * alpha * outer @ grad).tocsc()      # bulk rows, particle columns
-        self.jac_bb = (self.jac_bb_transport + surface * alpha * outer @ grad_bc_right).tocsc()
+        self.jac_bp = surface * alpha * outer @ grad          # bulk rows, particle columns
+        self.jac_bb = self.jac_bb_transport + surface * alpha * outer @ grad_bc_right
         self.numjac = NumJac(self.shape_p)
         self.n_b = n_z
 
@@ -85,20 +85,20 @@ class ParticleBed:
         g_p = self.jac_pp_transport @ c_p + self.jac_pb @ c_b + g_rxn.ravel()
         g_b = self.g_b_const + self.jac_bb @ c_b + self.jac_bp @ c_p
         blocks = {"bb": self.jac_bb, "bp": self.jac_bp, "pb": self.jac_pb,
-                  "pp": (self.jac_pp_transport + j_rxn).tocsc()}
+                  "pp": self.jac_pp_transport + j_rxn}
         return np.concatenate([g_b, g_p]), blocks
 
     def linear_solve(self, blocks, g):
         g_b, g_p = g[:self.n_b], g[self.n_b:]
         if not self.schur:  # full monolithic sparse solve of the same system
-            full = bmat([[blocks["bb"], blocks["bp"]], [blocks["pb"], blocks["pp"]]]).tocsc()
+            full = bmat([[blocks["bb"], blocks["bp"]], [blocks["pb"], blocks["pp"]]])
             return spsolve(full, g)
         lu_pp = splu(blocks["pp"])           # block diagonal: one particle per bulk cell
         # Each particle couples only to its own bulk cell, so the columns of
         # J_pp^-1 J_pb have disjoint supports and J_bp J_pp^-1 J_pb is DIAGONAL.
         # One solve against the sum of the columns gives all of them at once.
         w = lu_pp.solve(blocks["pb"] @ np.ones(self.n_b))
-        schur = (blocks["bb"] - diags_array(blocks["bp"] @ w)).tocsc()
+        schur = blocks["bb"] - diags_array(blocks["bp"] @ w)
         dx_b = spsolve(schur, g_b - blocks["bp"] @ lu_pp.solve(g_p))
         dx_p = lu_pp.solve(g_p - blocks["pb"] @ dx_b)
         return np.concatenate([dx_b, dx_p])
