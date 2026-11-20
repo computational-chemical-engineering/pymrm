@@ -402,7 +402,7 @@ Jacobian, the limiter correction in the residual, one or two inner iterations
 Use:
 
 ```python
-jac_accum = eye_array(n_total) / dt
+jac_accum = eye_array(n_total, format="csc") / dt
 ```
 
 or `construct_coefficient_matrix(...)` if the accumulation coefficient varies
@@ -410,16 +410,19 @@ per field or per cell.
 
 ### 9.4 Sparse formats
 
-Do not convert sparse formats. The pymrm operators (`construct_grad`,
-`construct_div`, `construct_convflux_upwind`, `ConvFluxTVD`,
-`construct_coefficient_matrix`, `NumJac`, `BlockLayout`) return CSC arrays,
-and sums and products of them, also with `eye_array` or `diags_array`, stay
-CSC. `newton`, `splu` and `spsolve` take them as they are. Write
-`jac_const = div_mat @ flux_mat` and `eye_array(n) / dt`, not
-`(div_mat @ flux_mat).tocsc()`, `.tocsr()` or `format="csc"`: in an example
-or a tutorial these look necessary and puzzle a new user. Convert only where
-a call needs a format the value does not have, with a comment that says so,
-for example `splu` on the CSR matrices that the IBM functions return.
+Build sparse arrays in CSC and never convert them afterwards. The pymrm
+operators (`construct_grad`, `construct_div`, `construct_convflux_upwind`,
+`ConvFluxTVD`, `construct_coefficient_matrix`, `NumJac`, `BlockLayout`)
+return CSC. A scipy function that builds a sparse array gets
+`format="csc"`: `eye_array`, `diags_array`, `kron`, `block_array` and
+`block_diag` return DIA or COO by default, and `eye_array(n) / dt - jac`
+then comes out as CSR. With every term in CSC, sums, differences and products
+stay CSC, and `newton`, `splu` and `spsolve` take them as they are. So write
+`jac_const = div_mat @ flux_mat` and `eye_array(n, format="csc") / dt`, not
+`(div_mat @ flux_mat).tocsc()`: a conversion that changes nothing looks
+necessary in an example and puzzles a new user. The IBM functions are the
+exception: they return CSR. Convert there only where a call needs CSC
+(`splu`, `spilu`), with a comment that says so.
 
 ### 9.5 Geometry
 
@@ -717,8 +720,7 @@ Avoid these patterns even if they appear in older exercises.
 7. Boundary-condition comments that do not match the `{"a","b","d"}`
    dictionary.
 8. Format conversions that change nothing, such as `.tocsc()` on an operator
-   product, `.tocsr()` before `newton`, or `format="csc"` on `eye_array`
-   (section 9.4).
+   product or `.tocsr()` before `newton` (section 9.4).
 
 ## 15. Recommended Minimal Template
 
@@ -764,7 +766,7 @@ class ModelName:
 
         jac_diff = div_mat @ flux_mat
         g_diff_bc = div_mat @ flux_bc
-        jac_accum = eye_array(self.n_x) / self.dt
+        jac_accum = eye_array(self.n_x, format="csc") / self.dt
 
         self.g_const = g_diff_bc
         self.jac_const = jac_accum + jac_diff
