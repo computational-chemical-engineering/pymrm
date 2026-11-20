@@ -55,7 +55,7 @@ by domain name with a `BlockLayout` (api-map, "Domains in one state"):
 
 ```python
 layout = BlockLayout.from_fields(["c", "T"], (n,))   # state (n, 2) = [c, T]
-jac_const = (layout.place(jac_cc, "c", "c") + layout.place(jac_tt, "T", "T")).tocsc()  # once
+jac_const = layout.place(jac_cc, "c", "c") + layout.place(jac_tt, "T", "T")  # once
 jac = jac_const + layout.place(diags_array(dr_dt), "c", "T") + ...
 ```
 
