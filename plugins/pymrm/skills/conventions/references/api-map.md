@@ -57,7 +57,7 @@ layout = BlockLayout({"particle": (n_z, n_r, m), "bulk": (n_z, 1, m)}, axis=1)
 lin = (layout.place(div_r @ flux, "particle", "particle")      # blocks on the
        + layout.place(div_r @ flux_b, "particle", "bulk")      # domains' own shapes,
        + layout.place(bulk_op, "bulk", "bulk")
-       + layout.place(to_bulk, "bulk", "particle")).tocsc()
+       + layout.place(to_bulk, "bulk", "particle"))
 g_0 = np.zeros(layout.size); layout.put(g_0, "bulk", (div_z @ conv_bc).toarray())
 c_b = layout.view(c, "bulk")                       # a view, never a copy
 ```

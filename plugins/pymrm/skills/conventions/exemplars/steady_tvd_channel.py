@@ -59,19 +59,19 @@ class Channel:
         grad_y, grad_y_bc = construct_grad(self.shape, self.y_f, bc=self.bc_y, axis=1)
         div_y = construct_div(self.shape, self.y_f, nu=0, axis=1)
         self.grad_y, self.grad_y_bc = grad_y, grad_y_bc.toarray().ravel()
-        self.diff = (-diffusivity * (div_y @ grad_y)).tocsc()           # constant: built once
+        self.diff = -diffusivity * (div_y @ grad_y)                     # constant: built once
         self.diff_bc = -diffusivity * (div_y @ grad_y_bc).toarray().ravel()
         conv, _ = construct_convflux_upwind(self.shape, self.x_f, bc=self.bc_x, v=self.v, axis=0)
-        self.jac_upwind = (self.div_x @ conv).tocsc()
+        self.jac_upwind = self.div_x @ conv
 
     def residual(self, c):
         flux, jac = self.tvd(c, self.v)
         g = self.div_x @ flux.ravel() + self.diff @ c.ravel() + self.diff_bc
-        return g, (self.div_x @ jac + self.diff).tocsc()
+        return g, self.div_x @ jac + self.diff
 
     def residual_upwind_jacobian(self, c):
         g, _ = self.residual(c)
-        return g, (self.jac_upwind + self.diff).tocsc()
+        return g, self.jac_upwind + self.diff
 
     def solve(self, upwind_jacobian=False, maxfev=50, damping="monotone"):
         fun = self.residual_upwind_jacobian if upwind_jacobian else self.residual

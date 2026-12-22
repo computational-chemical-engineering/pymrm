@@ -69,7 +69,7 @@ bc = ({"a": 1.0, "b": 0.0, "d": 0.0},               # x = 0: dc/dx = 0 (symmetry
       {"a": 0.0, "b": 1.0, "d": 1.0})               # x = 1: c = 1
 grad, grad_bc = construct_grad(shape, x_f, bc=bc)
 div = construct_div(shape, x_f, nu=0)                # nu: 0 slab, 1 cylinder, 2 sphere
-jac_const = (div @ -grad).tocsc()                     # diffusion, assembled once
+jac_const = div @ -grad                               # diffusion, assembled once
 g_const = (div @ -grad_bc).toarray().reshape(-1, 1)
 numjac = NumJac(shape)                                # Jacobian of the local reaction
 

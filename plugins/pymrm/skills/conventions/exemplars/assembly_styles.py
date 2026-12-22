@@ -64,7 +64,7 @@ class OperatorSum:
               {"a": [0.0, 0.0], "b": [1.0, 1.0], "d": [1.0, 1.0]})
         grad, grad_bc = construct_grad(self.shape, r_f, r_c, bc)
         div = construct_div(self.shape, r_f, nu=2)  # nu=2: sphere
-        self.jac_const = (div @ -grad).tocsc()
+        self.jac_const = div @ -grad
         self.g_const = (div @ -grad_bc).toarray().reshape((-1, 1))
         self.numjac = NumJac(self.shape)
 
@@ -93,8 +93,8 @@ class BlockAssembly:
         bc = ({"a": 1.0, "b": 0.0, "d": 0.0}, {"a": 0.0, "b": 1.0, "d": 1.0})
         grad_c, grad_c_bc = construct_grad(self.field_shape, r_f, r_c, bc)
         grad_t, grad_t_bc = construct_grad(self.field_shape, r_f, r_c, bc)
-        self.jac_cc_transport = (div @ -grad_c).tocsc()
-        self.jac_tt_transport = (div @ -grad_t).tocsc()
+        self.jac_cc_transport = div @ -grad_c
+        self.jac_tt_transport = div @ -grad_t
         self.g_c_bc = (div @ -grad_c_bc).toarray().ravel()
         self.g_t_bc = (div @ -grad_t_bc).toarray().ravel()
         # the (n, 2) state interleaves the fields c and T: fields as domains
@@ -102,7 +102,7 @@ class BlockAssembly:
         # constant blocks are placed into the monolithic state ONCE
         place = self.layout.place
         self.jac_const = (place(self.jac_cc_transport, "c", "c")
-                          + place(self.jac_tt_transport, "T", "T")).tocsc()
+                          + place(self.jac_tt_transport, "T", "T"))
 
     def residual(self, u):
         u = u.reshape(self.shape)
@@ -120,7 +120,7 @@ class BlockAssembly:
                + place(diags_array(dr_dt), "c", "T")
                + place(diags_array(-BETA * dr_dc), "T", "c")
                + place(diags_array(-BETA * dr_dt), "T", "T"))
-        return g.reshape((-1, 1)), jac.tocsc()
+        return g.reshape((-1, 1)), jac
 
 
 class BlockPattern(BlockAssembly):

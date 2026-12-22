@@ -70,7 +70,7 @@ class SlurryColumn:
         self.bc = ({"a": 0.0, "b": 1.0, "d": 1.0}, {"outflow": True} if outflow else None)
         conv, conv_bc = construct_convflux_upwind(shape, self.z_f, self.z_c, self.bc, v=1.0)
         div = construct_div(shape, self.z_f, nu=0)
-        self.conv_gas = (div @ conv).tocsr()
+        self.conv_gas = div @ conv
         self.g_bc = np.asarray((div @ conv_bc).todense()).ravel()
         # constant blocks, placed once
         place = self.layout.place
@@ -102,7 +102,7 @@ class SlurryColumn:
         lay.put(g, "liq", K * (self.dz @ (y - x)) - sink)
         dsink = np.array([[DA[0] * x[1], DA[0] * x[0]], [DA[1] * x[1], DA[1] * x[0]]])
         jac = self.lin + place(self.conv_gas @ dq, "gas", "gas") + place(-dsink, "liq", "liq")
-        return g, jac.tocsc()
+        return g, jac
 
     def solve(self):
         u0 = np.concatenate([np.ones(2 * self.n), [0.1, 0.1]])

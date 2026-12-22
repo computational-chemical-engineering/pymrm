@@ -67,7 +67,7 @@ class SteadyPellet:
         grad_mat, grad_bc = construct_grad(shape, self.r_f, self.r_c, self.bc, axis=0)
         div_mat = construct_div(shape, self.r_f, nu=self.nu, axis=0)
         # residual: div(-grad c) + phi^2 c^m = 0
-        self.jac_const = (div_mat @ -grad_mat).tocsc()
+        self.jac_const = div_mat @ -grad_mat
         self.g_const = (div_mat @ -grad_bc).toarray().reshape((-1, 1))
         self.numjac = NumJac(shape)
 
