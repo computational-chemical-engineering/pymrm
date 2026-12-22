@@ -549,24 +549,6 @@ def stencil_block_diagonals(
     return dependencies
 
 
-def precompute_perturbations(c, dc, num_gr, gr):
-    """
-    Precompute perturbed values of the input array for numerical Jacobian computation.
-
-    Parameters:
-    - c (np.ndarray): Input array.
-    - dc (np.ndarray): Perturbation array.
-    - num_gr (int): Number of groups.
-    - gr (np.ndarray): Group array.
-
-    Returns:
-    - np.ndarray: Perturbed values of the input array.
-    """
-    c_perturb = np.tile(c[np.newaxis, ...], (num_gr,) + (1,) * c.ndim)
-    c_perturb.ravel()[c.size * gr.ravel() + np.arange(c.size)] += dc.ravel()
-    return c_perturb
-
-
 def compute_df2(f, f_value, c_values, num_gr):
     """
     Compute the difference in function values for perturbed inputs by evaluating the function.
