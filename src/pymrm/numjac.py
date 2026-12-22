@@ -567,57 +567,6 @@ def precompute_perturbations(c, dc, num_gr, gr):
     return c_perturb
 
 
-@njit(parallel=True)
-def precompute_perturbations_numba(c, dc, num_gr, gr):
-    """
-    Precompute perturbed values of the input array using Numba for numerical Jacobian computation.
-
-    Parameters:
-    - c (np.ndarray): Input array.
-    - dc (np.ndarray): Perturbation array.
-    - num_gr (int): Number of groups.
-    - gr (np.ndarray): Group array.
-
-    Returns:
-    - np.ndarray: Perturbed values of the input array.
-    """
-    c_flat = c.ravel()
-    dc_flat = dc.ravel()
-    gr_flat = gr.ravel()
-    c_size = c_flat.size
-
-    c_perturb_flat = np.empty((num_gr, c_size), dtype=c.dtype)
-
-    for k in prange(num_gr):
-        for idx in range(c_size):
-            c_perturb_flat[k, idx] = c_flat[idx]
-
-    for idx in prange(c_size):
-        c_perturb_flat[gr_flat[idx], idx] += dc_flat[idx]
-
-    c_perturb = c_perturb_flat.reshape((num_gr,) + c.shape)
-    return c_perturb
-
-
-@njit(parallel=True)
-def compute_df(f_value, perturbed_values, num_gr):
-    """
-    Compute the difference in function values for perturbed inputs.
-
-    Parameters:
-    - f_value (np.ndarray): Original function value.
-    - perturbed_values (np.ndarray): Function values for perturbed inputs.
-    - num_gr (int): Number of groups.
-
-    Returns:
-    - np.ndarray: Differences in function values.
-    """
-    df = np.empty(perturbed_values.shape)
-    for k in prange(num_gr):
-        df[k, ...] = perturbed_values[k, ...] - f_value
-    return df
-
-
 def compute_df2(f, f_value, c_values, num_gr):
     """
     Compute the difference in function values for perturbed inputs by evaluating the function.
