@@ -498,7 +498,10 @@ of the teaching objective.
    no `np.maximum(c, 0)`), so that a slightly negative iterate gives a
    restoring rate (pitfalls P9). Use `newton(..., bounds=...)` (from 3.0.0;
    `clip_approach(...)` as the callback before) only for unknowns the residual
-   cannot accept beyond a limit: `T > 0`, arguments of `log` or `sqrt`.
+   cannot accept beyond a limit: `T > 0`, arguments of `log` or `sqrt`; and
+   `bounds=0.0` for concentrations when a rate multiplies reactants, because
+   `k c_A c_B` is positive again when both are negative. Check the sign of the
+   whole state after every solve (pitfalls P11).
 4. For linear steady problems, use `spsolve(...)` directly.
 5. Do not rebuild constant sparse matrices inside the time loop.
 6. `newton` tests the infinity norm of the STEP against `tol`, an absolute

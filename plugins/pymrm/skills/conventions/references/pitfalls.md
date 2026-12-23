@@ -234,7 +234,8 @@ rate, because every held cell capped every later step at half its length.
   `damping="monotone"`: status 0 after about 13 iterations, the same 6.8e-4 from the
   exact profile (the discretisation error). Check that reducing `eps` tenfold
   leaves the result unchanged. Keep `bounds` for unknowns the residual cannot
-  accept beyond a limit (`T > 0`, arguments of `log`).
+  accept beyond a limit (`T > 0`, arguments of `log`) and for products of
+  reactants (P11).
 - Give a dead-zone rate its exact derivative (`construct_coefficient_matrix` on
   the diagonal), not `NumJac`: its derivative varies on the scale `eps`, far
   below the differencing step. `B1.3`, `sqrt(c + eps) - sqrt(eps)`: 24 of 24
@@ -319,3 +320,28 @@ stall only where you measured one (gl 14, 50, 76, 118, 120).
   so that agreement does not test the factorisation. A gap between two
   solvers at small Pe on a fine grid is that floor, not a stall
   (gl 13, 59, 118).
+
+## P11. `newton` can converge to a negative root
+
+`success=True` says that the discrete equations are satisfied, not that the
+state is physical. A rate that is a product of reactants, `k c_A c_B`, is smooth
+through zero (P9) but positive again when both are negative: it goes on
+consuming, and the equations have a second root with negative concentrations.
+
+- Symptom: none from the solver. The residual is at round-off; only the signs of
+  the state are wrong. Conversion above 100 % shows it for the limiting reactant
+  only: with the other one as the key reactant the conversion looks right.
+- Measured: upwind plug flow, `A + B`, feed 1 and 1.5, `k c L / v = 500`, 50
+  cells, 25 uniform non-negative starts: the 4 with A present and `c_B = 0`
+  converge to 150 % conversion of A, minimum -0.74, residual 1e-14. The false
+  root belongs to coarse cells (`k c h / v` of 8 and more): from 80 cells on the
+  same 4 starts fail instead.
+- Do: check the minimum of every concentration and flow after every solve, in
+  the whole field and not only at the outlet, and stop when it is below minus the
+  solver tolerance. Do not clip the result: that hides the wrong root.
+- Do: `newton(..., bounds=0.0)` for the concentrations when a rate multiplies
+  reactants (25 of 25 starts physical); with other unknowns in the state give
+  the bounds per field. Start from the feed, not from an absent reactant.
+- Making the rate change sign when both reactants are negative removes the false
+  root but not the bad start: the same 4 solves then fail. That is better than a
+  false success, but it does not replace the bounds.

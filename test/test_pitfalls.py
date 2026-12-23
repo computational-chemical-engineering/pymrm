@@ -1,7 +1,7 @@
 """Executable record of the pitfalls documented for modelling agents.
 
 Each test demonstrates one entry of
-``plugins/pymrm/skills/conventions/references/pitfalls.md`` (ids P1 to P10; entries note what
+``plugins/pymrm/skills/conventions/references/pitfalls.md`` (ids P1 to P11; entries note what
 changed after pymrm 2.3.1).
 The tests pin CURRENT behaviour, including behaviour that is a trap rather than a
 feature. If a test here fails after an API change, the change has made the
@@ -15,6 +15,7 @@ from scipy.sparse import csc_array, eye_array
 from scipy.sparse.linalg import spsolve
 
 from pymrm import (
+    NewtonBreakdown,
     NumJac,
     compute_boundary_values,
     construct_coefficient_matrix,
@@ -330,3 +331,73 @@ def test_p10_under_relaxation_depends_on_the_limiter():
     assert deferred(100, omega=0.6, tol=1e-10) < 1e-10   # converges: 41 sweeps to 1e-12
     deferred, _, _, _ = _graetz(smart)
     assert deferred(100, omega=0.6, tol=1e-10) > 1e-6    # cycles; SMART needs omega <= 0.5
+
+
+# P11 ------------------------------------------------------------------------
+def _bimolecular_plug_flow(rate, n=50, da=500.0, feed=(1.0, 1.5)):
+    """Upwind plug flow, A + B -> products; the second reactant is in excess."""
+    x_f, _ = _uniform(n)
+    shape = (n, 2)
+    bc = ({"a": 0.0, "b": 1.0, "d": np.array([feed])}, {"a": 1.0, "b": 0.0, "d": 0.0})
+    conv, conv_bc = construct_convflux_upwind(shape, x_f, bc=bc, v=1.0)
+    div = construct_div(shape, x_f, nu=0)
+    jac_const = div @ conv
+    g_const = _dense(div @ conv_bc).reshape(shape)
+    numjac = NumJac(shape)
+
+    def sink(c):
+        r = da * rate(c[:, 0], c[:, 1])
+        return np.stack([r, r], axis=1)
+
+    def fun(c):
+        g_r, j_r = numjac(sink, c)
+        return g_const + (jac_const @ c.ravel()).reshape(shape) + g_r, jac_const + j_r
+
+    return fun, shape
+
+
+def _roots_from_positive_starts(rate, n=50, **options):
+    """Count physical, negative and failed solves over 25 positive uniform starts."""
+    fun, shape = _bimolecular_plug_flow(rate, n=n)
+    counts = {"physical": 0, "negative": 0, "failed": 0}
+    worst_residual = 0.0
+    for a in np.linspace(0.0, 3.0, 5):
+        for b in np.linspace(0.0, 3.0, 5):
+            try:
+                sol = newton(fun, np.broadcast_to([a, b], shape).copy(), **options)
+            except NewtonBreakdown:                        # singular Jacobian
+                counts["failed"] += 1
+                continue
+            if not sol.success:
+                counts["failed"] += 1
+            elif sol.x.min() < -1e-6:
+                counts["negative"] += 1
+                worst_residual = max(worst_residual, np.abs(fun(sol.x)[0]).max())
+                assert abs(sol.x[-1, 0] + 0.5) < 1e-6      # conversion of A: 150 %
+                assert abs(sol.x[-1, 1]) < 1e-6            # B, in excess, reads used up
+            else:
+                counts["physical"] += 1
+    return counts, worst_residual
+
+
+def test_p11_converged_newton_on_a_negative_root():
+    """``k*c_A*c_B`` is positive again when both are negative, so the discrete
+    equations have a second, unphysical root that newton reports as success."""
+    def product(a, b):
+        return a * b
+
+    def restoring(a, b):
+        return np.where((a < 0) & (b < 0), -a * b, a * b)
+
+    counts, residual = _roots_from_positive_starts(product)
+    assert counts["negative"] >= 2                          # 4 of 25: the starts with c_B = 0
+    assert residual < 1e-10                                 # a true root, not a stall
+
+    bounded, _ = _roots_from_positive_starts(product, bounds=0.0)
+    assert bounded == {"physical": 25, "negative": 0, "failed": 0}
+
+    signed, _ = _roots_from_positive_starts(restoring)      # honest failure, no cure
+    assert signed["negative"] == 0 and signed["failed"] >= 2
+
+    fine, _ = _roots_from_positive_starts(product, n=200)   # k c h / v = 2.5, not 10
+    assert fine["negative"] == 0
