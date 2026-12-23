@@ -12,7 +12,7 @@ a model that will be kept, shared or extended.
 
 | File | Read when |
 |---|---|
-| `references/pitfalls.md` | ALWAYS, before writing any pymrm code. Ten API behaviours that have produced wrong answers, each with the fix. |
+| `references/pitfalls.md` | ALWAYS, before writing any pymrm code. Eleven behaviours that have produced wrong answers, each with the fix. |
 | `references/style-guide.md` | writing a model: output format, section order, naming, array layout, class structure, residual pattern, validation |
 | `references/api-map.md` | choosing a function; patterns beyond the core recipe (TVD, nested scales, 2-D, boundary unknowns, continuation) |
 | `references/assembly-styles.md` | deciding how to build the Jacobian: operator sum (default), block assembly, full-residual `NumJac` |

@@ -172,7 +172,8 @@ Check each entry of the `conventions` skill's `pitfalls.md` explicitly: bc sign
 at each end (P1), face means at property jumps (P2), `NumJac` shapes and stencils
 (P3, P4), boundary values that change (P5), stirred-volume outlets (P6), newton
 tolerance and the final residual (P7), boundary values read from faces (P8),
-clipped kinetics (P9), deferred-correction stalls of steady TVD (P10).
+clipped kinetics (P9), deferred-correction stalls of steady TVD (P10), a converged
+negative root (P11).
 
 - P8 is wider than outlets: upwind cells hold the downstream face value (`E1.1`:
   0.258305 for 0.258472); a boundary-layer first cell; exact cell volumes for means
@@ -261,6 +262,10 @@ bounds) for each reported value.
   the stopped iterate of an unchecked loop was published as "28984") (gl 72).
 - A minimiser on its bound (`C1.3`: rms 8.91 at k = 3000, 2.78 at the minimum);
   `success` barely below `tol` (gl 102, 193).
+- `success=True` on an unphysical root: print the minimum of every concentration and flow
+  over the whole field, and the conversion of every reactant, for each reported case. One
+  conversion is not enough: that of the excess reactant looks right on the false root
+  (pitfalls P11). Repeat from a start with one reactant absent.
 - `newton` raises `NewtonBreakdown` on a singular Jacobian rather than return
   `success=False` (`B3.3`: 13 of 20) (gl 139).
 
